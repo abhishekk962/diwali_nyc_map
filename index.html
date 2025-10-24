@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Happy Diwali — NYC Neighborhood Marker Map</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <!-- Leaflet CSS -->
+<link
+  rel="stylesheet"
+  href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+/>
+
+  <style>
+    /* Dark theme styles */
+    html,body,#map { height: 100%; margin: 0; padding: 0; font-family: Arial, Helvetica, sans-serif; background: #0b0f14; color: #e6eef6; }
+    .topbar {
+      position: absolute;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1000;
+      background: rgba(18,22,26,0.92);
+      padding: 10px 12px;
+      border-radius: 8px;
+      box-shadow: 0 4px 18px rgba(0,0,0,0.6);
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      min-width: 360px;
+      border: 1px solid rgba(255,255,255,0.04);
+    }
+    .title {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1001;
+      font-size: 20px;
+      font-weight: 700;
+      color: #ffd89b;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.6);
+      padding: 6px 10px;
+      background: rgba(18,22,26,0.2);
+      border-radius: 6px;
+      pointer-events: none;
+    }
+    .topbar input[type="text"]{
+      flex: 1;
+      padding: 8px;
+      font-size: 14px;
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 6px;
+      background: #0f1418;
+      color: #e6eef6;
+    }
+    /* hide the Clear button per request */
+    #clearBtn { display: none !important; }
+    .topbar button{
+      padding: 8px 12px;
+      font-size: 14px;
+      border: 0;
+      border-radius: 6px;
+      cursor: pointer;
+      color: #0b0f14;
+    }
+    .btn-primary { background: #ff8a65; color: #081018; }
+    .btn-secondary { background: #1a1f24; color: #e6eef6; border: 1px solid rgba(255,255,255,0.04); }
+    .legend {
+      position: absolute;
+      right: 12px;
+      top: 12px;
+      z-index: 1000;
+      background: rgba(18,22,26,0.92);
+      padding: 10px;
+      border-radius: 8px;
+      box-shadow: 0 4px 18px rgba(0,0,0,0.6);
+      font-size: 13px;
+      border: 1px solid rgba(255,255,255,0.04);
+      color: #d6e6f6;
+    }
+    .neigh-list {
+      max-height: 200px;
+      overflow: auto;
+      margin-top: 6px;
+    }
+    .neigh-item { margin-bottom: 6px; display:flex; justify-content:space-between; gap:6px; }
+    .neigh-item:hover { background: rgba(255,255,255,0.02); }
+    .small { font-size: 12px; color: #9fb0c8 }
+
+    /* Leaflet popups and controls dark style */
+    .leaflet-container { background: #0b0f14; }
+    .leaflet-popup-content-wrapper, .leaflet-control, .leaflet-control-attribution {
+      background: rgba(18,22,26,0.96);
+      color: #e6eef6;
+      border: 1px solid rgba(255,255,255,0.04);
+    }
+    .leaflet-popup-tip { background: rgba(18,22,26,0.96); }
+    .leaflet-popup-content { color: #e6eef6; }
+    .leaflet-control a { color: #9fb0c8 }
+    .leaflet-control a:hover { color: #cfeaff }
+    /* hide the specific leaflet control elements and the legend as requested */
+    /* top-left first control (e.g., zoom control) */
+    #map > .leaflet-control-container > .leaflet-top.leaflet-left > div { display: none !important; }
+    /* bottom-right controls (attribution/other) */
+    #map > .leaflet-control-container > .leaflet-bottom.leaflet-right { display: none !important; }
+    /* hide the custom legend */
+    #legend { display: none !important; }
+    /* style the title and sub-title to be larger and festive */
+    .title {
+      font-size: 28px;
+      color: #081018;
+      background: linear-gradient(90deg, #ffd27f 0%, #ff8a65 50%, #d84315 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      text-shadow: 0 2px 6px rgba(0,0,0,0.6);
+      padding: 8px 14px;
+      border-radius: 8px;
+      pointer-events: none;
+    }
+    .sub-title {
+position: absolute;
+    top: 48px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 1001;
+    font-size: 16px;
+    font-weight: 600;
+    color: #ffd9b3;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+    padding: 9px 10px;
+    background: linear-gradient(90deg, rgb(0 0 0 / 12%), rgba(255, 210, 127, 0.06));
+    border-radius: 6px;
+    pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+
+  <div class="title">Happy Diwali</div>
+    <div class="sub-title">Let's Light Up NYC</div>
+
+
+  <div class="topbar" id="topbar">
+  <input id="nbhInput" type="text" placeholder="Your Favourite Neighbourhood" />
+    <button id="addBtn" class="btn-primary">Add</button>
+    <button id="clearBtn" class="btn-secondary" title="Clear local counts">Clear</button>
+  </div>
+
+  <div class="legend" id="legend">
+    <div><strong>NYC Neighborhood Markers</strong></div>
+    <div class="small">Each submission increases that neighborhood count and grows the marker.</div>
+    <div class="neigh-list" id="neighList"></div>
+  </div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <script>
+  // ========== Configuration ==========
+  // Nominatim base URL
+  const GEOCODE_BASE = 'https://nominatim.openstreetmap.org/search';
+  // Center map on NYC
+  const NYC_CENTER = [40.7128, -74.0060];
+  const NYC_ZOOM = 11;
+  // localStorage key
+  const STORAGE_KEY = 'nycNeighborhoodCounts_v1';
+  // maximum circle marker radius (pixels)
+  const MAX_RADIUS = 60;
+  // base radius and growth factor
+  const BASE_RADIUS = 2;
+  const GROWTH_PER_COUNT = 6;
+
+  // ========== Map setup ==========
+  const map = L.map('map', { zoomControl: true }).setView(NYC_CENTER, NYC_ZOOM);
+
+  // Use a dark basemap (CartoDB Dark Matter) for a clean dark theme
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    maxZoom: 19,
+    attribution: '&copy; OpenStreetMap contributors &copy; CARTO'
+  }).addTo(map);
+
+  // Disable panning/interaction so the map stays fixed per request
+  if (map.dragging) map.dragging.disable();
+  if (map.touchZoom) map.touchZoom.disable();
+  if (map.doubleClickZoom) map.doubleClickZoom.disable();
+  if (map.scrollWheelZoom) map.scrollWheelZoom.disable();
+  if (map.boxZoom) map.boxZoom.disable();
+  if (map.keyboard) map.keyboard.disable();
+
+  // Storage for markers in memory
+  // key -> { marker: L.marker, name, latlng, count }
+  const markers = {};
+
+  // Create a Diya icon (SVG) as a data URL. size is in pixels.
+  function createDiyaIcon(size) {
+    const s = Math.max(24, Math.round(size * 2)); // ensure minimum visible size
+    const viewBox = '0 0 64 64';
+    const svg = `<?xml version="1.0" encoding="UTF-8"?><svg xmlns='http://www.w3.org/2000/svg' viewBox='${viewBox}'>
+      <defs>
+        <linearGradient id='g' x1='0' x2='0' y1='0' y2='1'>
+          <stop offset='0%' stop-color='#ffd27f'/>
+          <stop offset='60%' stop-color='#ff8a65'/>
+          <stop offset='100%' stop-color='#d84315'/>
+        </linearGradient>
+      </defs>
+      <!-- flame -->
+      <path d='M32 8c4 6 6 10 6 14 0 6-4 10-6 14-2-4-6-8-6-14 0-4 2-8 6-14z' fill='url(#g)' />
+      <!-- bowl -->
+      <ellipse cx='32' cy='48' rx='20' ry='8' fill='#3e2723' />
+      <ellipse cx='32' cy='44' rx='18' ry='6' fill='#bf360c' opacity='0.8' />
+    </svg>`;
+    const url = 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+    return L.icon({
+      iconUrl: url,
+      iconSize: [s, s],
+      iconAnchor: [s/2, s/2],
+      popupAnchor: [0, -s/2]
+    });
+  }
+
+  // ========== Utility functions ==========
+  function normalizeKey(name) {
+    return name.trim().toLowerCase();
+  }
+
+  function loadStoredCounts() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return {};
+      return JSON.parse(raw);
+    } catch (e) {
+      console.error('Failed to load storage', e);
+      return {};
+    }
+  }
+
+  function saveStoredCounts(obj) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(obj));
+    } catch (e) {
+      console.error('Failed to save storage', e);
+    }
+  }
+
+  function computeRadius(count) {
+    // nonlinear growth so bigger counts scale but we cap at MAX_RADIUS
+    const r = BASE_RADIUS + Math.sqrt(count) * GROWTH_PER_COUNT;
+    return Math.min(r, MAX_RADIUS);
+  }
+
+  function updateMarkerVisual(key) {
+    const data = markers[key];
+    if (!data) return;
+    const newRadius = computeRadius(data.count);
+    const icon = createDiyaIcon(newRadius);
+    data.marker.setIcon(icon);
+    data.marker.bindPopup(`<strong>${escapeHtml(data.name)}</strong><br>Count: ${data.count}`);
+  }
+
+  function escapeHtml(s) {
+    return s.replace(/[&<>"']/g, function(m) {
+      return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[m];
+    });
+  }
+
+  function addOrIncrementMarker(name, latlng, initialCount=1) {
+    const key = normalizeKey(name);
+    const existing = markers[key];
+    if (existing) {
+      existing.count += 1;
+      updateMarkerVisual(key);
+    } else {
+      const radius = computeRadius(initialCount);
+      const icon = createDiyaIcon(radius);
+      const marker = L.marker(latlng, { icon }).addTo(map);
+      markers[key] = { marker, name, latlng, count: initialCount };
+      marker.bindPopup(`<strong>${escapeHtml(name)}</strong><br>Count: ${initialCount}`);
+      marker.on('click', () => marker.openPopup());
+    }
+    // update list and storage
+    updateListAndStorage();
+  }
+
+  function updateListAndStorage() {
+    const storage = loadStoredCounts();
+    // update with markers object
+    Object.keys(markers).forEach(k => {
+      const m = markers[k];
+      storage[k] = { name: m.name, lat: m.latlng.lat, lon: m.latlng.lng, count: m.count };
+    });
+    saveStoredCounts(storage);
+    renderNeighborList();
+  }
+
+  function renderNeighborList() {
+    const container = document.getElementById('neighList');
+    container.innerHTML = '';
+    // sort by count desc
+    const arr = Object.values(markers).slice().sort((a,b) => b.count - a.count);
+    if (arr.length === 0) {
+      container.innerHTML = '<div class="small">No neighborhoods yet. Add one above.</div>';
+      return;
+    }
+    arr.forEach(item => {
+      const div = document.createElement('div');
+      div.className = 'neigh-item';
+      div.innerHTML = `<div style="flex:1">${escapeHtml(item.name)}</div>
+                       <div style="min-width:64px;text-align:right"><span class="small">x ${item.count}</span></div>`;
+      div.style.cursor = 'pointer';
+      div.title = 'Click to zoom to marker';
+      div.onclick = () => {
+        // Do not pan the map; just open the popup for the marker
+        if (item.marker) item.marker.openPopup();
+      };
+      container.appendChild(div);
+    });
+  }
+
+  // ========== Load persisted markers ==========
+  (function restore() {
+    const stored = loadStoredCounts();
+    Object.entries(stored).forEach(([key, info]) => {
+      if (!info || !info.lat || !info.lon) return;
+      const latlng = L.latLng(info.lat, info.lon);
+      const count = info.count || 1;
+      const icon = createDiyaIcon(computeRadius(count));
+      const marker = L.marker(latlng, { icon }).addTo(map);
+      marker.bindPopup(`<strong>${escapeHtml(info.name)}</strong><br>Count: ${count}`);
+      marker.on('click', () => marker.openPopup());
+      markers[key] = { marker, name: info.name, latlng, count };
+    });
+    renderNeighborList();
+  })();
+
+  // ========== Geocoding using Nominatim ==========
+  async function geocodeNeighborhood(name) {
+    // Nominatim search, restrict to New York, add "New York" to the query to bias results to NYC
+    const q = encodeURIComponent(name + ', New York, NY, USA');
+    // limit to 1
+    const url = `${GEOCODE_BASE}?q=${q}&format=json&addressdetails=1&limit=3`;
+    try {
+      const res = await fetch(url, {
+        headers: { 'User-Agent': 'nyc-neighborhood-demo/1.0 (your-email@example.com)' }
+      });
+      if (!res.ok) throw new Error('Geocode failed');
+      const json = await res.json();
+      if (!json || json.length === 0) return null;
+      // Prefer results with suburb, neighbourhood, or city_district in address
+      let picked = json[0];
+      for (const candidate of json) {
+        const addr = candidate.address || {};
+        if (addr.neighbourhood || addr.suburb || addr.city_district || addr.village || addr.hamlet) {
+          picked = candidate;
+          break;
+        }
+      }
+      return { lat: parseFloat(picked.lat), lon: parseFloat(picked.lon), display_name: picked.display_name };
+    } catch (e) {
+      console.error(e);
+      return null;
+    }
+  }
+
+  // ========== UI interactions ==========
+  const input = document.getElementById('nbhInput');
+  const addBtn = document.getElementById('addBtn');
+  const clearBtn = document.getElementById('clearBtn');
+
+  async function handleAdd() {
+    const raw = input.value.trim();
+    if (!raw) {
+      input.focus();
+      return;
+    }
+    addBtn.disabled = true;
+    addBtn.textContent = 'Searching...';
+    const geocoded = await geocodeNeighborhood(raw);
+    addBtn.disabled = false;
+    addBtn.textContent = 'Add';
+    if (!geocoded) {
+      alert('Neighborhood not found. Try a more specific name, or include borough like "Williamsburg Brooklyn".');
+      return;
+    }
+    const displayName = raw; // keep user's original input as display name
+    const key = normalizeKey(displayName);
+    // Load storage and increment count
+    const storage = loadStoredCounts();
+    if (storage[key]) {
+      storage[key].count = (storage[key].count || 0) + 1;
+      // keep stored lat/lon; if missing, set from geocode
+      storage[key].lat = storage[key].lat || geocoded.lat;
+      storage[key].lon = storage[key].lon || geocoded.lon;
+      storage[key].name = displayName;
+    } else {
+      storage[key] = { name: displayName, lat: geocoded.lat, lon: geocoded.lon, count: 1 };
+    }
+    saveStoredCounts(storage);
+
+    // update marker on map
+    if (markers[key]) {
+      markers[key].count = storage[key].count;
+      updateMarkerVisual(key);
+    } else {
+      addOrIncrementMarker(displayName, L.latLng(geocoded.lat, geocoded.lon), storage[key].count);
+    }
+  // Do not center/pan the map when a neighborhood is added per request.
+    input.value = '';
+    input.focus();
+  }
+
+  addBtn.addEventListener('click', handleAdd);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') handleAdd();
+  });
+
+  clearBtn.addEventListener('click', () => {
+    if (!confirm('Clear all local neighborhood counts? This removes data saved in this browser only.')) return;
+    localStorage.removeItem(STORAGE_KEY);
+    // remove markers from map
+    Object.values(markers).forEach(m => map.removeLayer(m.marker));
+    Object.keys(markers).forEach(k => delete markers[k]);
+    renderNeighborList();
+  });
+
+  // ========== Helpful note about multi-user mode ==========
+  // The current demo uses localStorage, so counts are per-browser. To make counts shared across users,
+  // integrate a small backend or a realtime database like Firebase Realtime Database or Firestore.
+  // Example approach:
+  // 1) Create a Firebase project, enable Realtime Database.
+  // 2) Add your firebase config and initialize SDK here.
+  // 3) On each successful geocode + submit, increment a path like "/neighborhoods/{key}/count" atomically.
+  // 4) Listen to value changes for "/neighborhoods" and update markers as events arrive.
+  //
+  // If you want, I can provide the Firebase client snippet to paste into this file, plus database rules,
+  // in a follow up. The rest of the app will remain the same.
+
+  </script>
+</body>
+</html>
